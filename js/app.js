@@ -6,12 +6,13 @@ import {
 import { CATEGORIAS, categoriaDe, preparar, liquidar, aguinaldo, cobroDelMes, periodoDe } from './calc.js';
 import { expandirIcs, textosDeArchivo } from './ics.js';
 import { leerReciboPdf } from './recibo.js';
+import { pistasRecibo } from './pistas.js';
 import {
   cargar, guardar, estadoInicial, respaldo, leerRespaldo, linkCompartir, leerCompartido, aplicarCompartido,
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 let estado = cargar();
 let ctx = null;
 const vista = document.getElementById('vista');
@@ -286,21 +287,23 @@ function vDetalle() {
   const c = l.cant;
   const x = v => String(v).replace('.', ',');
   const fila = (txt, monto, det) => monto ? `<tr><td>${txt}${det ? `<div class="nota">${det}</div>` : ''}</td><td>${pesos(monto)}</td></tr>` : '';
+  const vh = ' hs × ' + pesos(l.vh) + ' × ';
+  const modulo = Number((l.escala || {}).moduloPasiva) || 0;
   h += `<section class="tarjeta"><h2>Haberes</h2><table class="filas">
     ${fila('Sueldo básico', l.h.basico)}
-    ${fila('Antigüedad', l.h.antiguedad, l.anios + ' años × ' + x(round2(r.antiguedadPct * 100)) + '%')}
+    ${fila('Antigüedad', l.h.antiguedad, l.anios + ' años × ' + x(round2(r.antiguedadPct * 100)) + '% del básico')}
     ${fila('Título', l.h.titulo)}
     ${fila('Ajuste / retroactivo', l.h.ajuste)}
     ${fila('Convenio-5', l.h.convenio, 'Básico / 5')}
-    ${fila('Guardia pasiva', l.h.pasiva, (l.regimenNuevo ? '' : 'Módulo fijo + ') + horas(c.pasiva) + ' días × Módulo / 7')}
-    ${fila('Extras lunes a viernes', l.h.lv, horas(c.lv) + ' hs × ' + x(f.lv))}
-    ${fila('Extras sábado antes de las ' + r.sabCorte, l.h.sabMan, horas(c.sabMan) + ' hs × ' + x(f.sabMan))}
-    ${fila('Extras sábado desde las ' + r.sabCorte, l.h.sabTar, horas(c.sabTar) + ' hs × ' + x(f.sabTar))}
-    ${fila('Extras domingo', l.h.dom, horas(c.dom) + ' hs × ' + x(f.dom))}
-    ${fila('Extras en feriado', l.h.fer, horas(c.fer) + ' hs × ' + x(f.fer))}
-    ${fila('Guardia básica en feriado', l.h.basFer, horas(c.basFer) + ' hs × ' + x(f.basFer))}
-    ${fila('Plus nocturno', l.h.noc, horas(c.noc) + ' hs × ' + x(round2(r.nocturnoPct * 100)) + '%')}
-    ${fila('Colecta', l.h.colecta, horas(c.colecta) + ' hs × ' + x(f.colecta))}
+    ${fila('Guardia pasiva', l.h.pasiva, (l.regimenNuevo ? '' : 'Módulo fijo ' + pesos(modulo) + ' + ') + horas(c.pasiva) + ' días × ' + pesos(modulo) + ' / 7')}
+    ${fila('Extras lunes a viernes', l.h.lv, horas(c.lv) + vh + x(f.lv))}
+    ${fila('Extras sábado antes de las ' + r.sabCorte, l.h.sabMan, horas(c.sabMan) + vh + x(f.sabMan))}
+    ${fila('Extras sábado desde las ' + r.sabCorte, l.h.sabTar, horas(c.sabTar) + vh + x(f.sabTar))}
+    ${fila('Extras domingo', l.h.dom, horas(c.dom) + vh + x(f.dom))}
+    ${fila('Extras en feriado', l.h.fer, horas(c.fer) + vh + x(f.fer))}
+    ${fila('Guardia básica en feriado', l.h.basFer, horas(c.basFer) + vh + x(f.basFer))}
+    ${fila('Plus nocturno', l.h.noc, horas(c.noc) + vh + x(round2(r.nocturnoPct * 100)) + '%')}
+    ${fila('Colecta', l.h.colecta, horas(c.colecta) + vh + x(f.colecta))}
     <tr class="fuerte"><td>Total remunerativo</td><td>${pesos(l.rem)}</td></tr>
     <tr class="neg"><td>Descuentos de ley (${x(round2(r.descuentosPct * 100))}%)</td><td>${pesos(l.desc)}</td></tr>
     ${fila('Suma fija no remunerativa', l.sumaFija)}
@@ -308,7 +311,7 @@ function vDetalle() {
     ${fila('Ajuste no remunerativo', l.ajusteNoRem)}
     <tr class="fuerte grande"><td>Neto calculado</td><td>${pesos(l.neto)}</td></tr>
   </table>
-  <p class="nota">Valor hora: ${pesos(l.vh)} = (básico + antigüedad + título) / ${r.divisor}.</p>
+  <p class="nota">Valor hora: ${pesos(l.vh)} = (básico ${pesos(l.h.basico)} + antigüedad ${pesos(l.h.antiguedad)} + título ${pesos(l.h.titulo)}) / ${r.divisor}.</p>
   </section>`;
 
   h += `<section class="tarjeta"><h2>Control contra el recibo</h2>
@@ -320,10 +323,16 @@ function vDetalle() {
   const rec = ((estado.periodos || {})[p] || {}).recibo;
   if (rec) {
     h += `<details class="seccion"><summary>Recibo del hospital (leído del PDF)</summary><div class="cuerpo">
-      ${tablaRecibo(rec)}
+      <p class="nota">Debajo de cada concepto: pistas de dónde puede salir (cuentas posibles, no reglas). Lo marcado <span class="chip nuevo">Nuevo</span> no estaba el mes anterior.</p>
+      ${tablaRecibo(rec, pistasDe(rec, l))}
       <p class="nota">Leído de «${e(rec.archivo || 'recibo.pdf')}»${rec.fechaPago ? ' · pagado el ' + e(fechaCorta(rec.fechaPago)) : ''}.</p>
     </div></details>`;
   }
+
+  h += `<section class="tarjeta"><h2>¿Algo no te cierra?</h2>
+    <p class="nota">Arma un resumen de este mes (turnos, cálculo, recibo y pistas, sin tu nombre ni legajo) para preguntarle a ${e(nombreIa())}.</p>
+    <button class="boton primario ancho" data-accion="consultarIa">Preguntarle a la IA</button>
+  </section>`;
 
   const ag = aguinaldo(ctx, p);
   if (ag) {
@@ -490,6 +499,12 @@ function vAjustes() {
     <p>Cada vez que cambien tus turnos, exportá de nuevo e importá: se reemplazan los turnos del calendario.</p>
   </div></details>`;
 
+  h += `<details class="seccion"><summary>Preguntarle a una IA</summary><div class="cuerpo">
+    <p class="nota">En la pestaña Recibo, «Preguntarle a la IA» copia un resumen del mes y abre el chat que elijas acá. Se usa con tu cuenta gratis: la app no paga ni guarda nada en ningún servidor.</p>
+    ${campo('¿Dónde preguntás?', 'config.personal.ia', 'select', { opciones: Object.entries(IAS).map(([k, v]) => [k, v.etiqueta]) })}
+    ${(c.personal.ia === 'propio') ? campo('Link de tu chat (copialo de la barra del navegador o con «Compartir»)', 'config.personal.iaLink', 'texto', { placeholder: 'https://…' }) : ''}
+  </div></details>`;
+
   h += `<details class="seccion"><summary>Compartir con compañeros</summary><div class="cuerpo">
     <p class="nota">Arma un link con la escala, las reglas, los feriados y las palabras. No lleva tus turnos, tus cobros ni tus datos personales.</p>
     <button class="boton primario ancho" data-accion="compartirLink">Compartir la escala por link</button>
@@ -514,8 +529,135 @@ function vAjustes() {
   return h;
 }
 
+// ---------- consultas a una IA ----------
+const IAS = {
+  gemini: { nombre: 'Gemini', etiqueta: 'Gemini (Google)', url: 'https://gemini.google.com/app' },
+  chatgpt: { nombre: 'ChatGPT', etiqueta: 'ChatGPT', url: 'https://chatgpt.com/' },
+  claude: { nombre: 'Claude', etiqueta: 'Claude', url: 'https://claude.ai/new' },
+  propio: { nombre: 'tu chat', etiqueta: 'Un chat mío (pego el link)', url: '' },
+};
+function iaElegida() {
+  const per = estado.config.personal;
+  const k = IAS[per.ia] ? per.ia : 'gemini';
+  const url = k === 'propio' ? String(per.iaLink || '').trim() : IAS[k].url;
+  return { k, nombre: IAS[k].nombre, url: /^https:\/\//.test(url) ? url : '' };
+}
+function nombreIa() { return iaElegida().nombre; }
+
+const ETIQ_Q = {
+  pasiva: 'días de pasiva', lv: 'hs extra lun-vie', sabMan: 'hs extra sáb mañana', sabTar: 'hs extra sáb tarde', dom: 'hs extra domingo',
+  fer: 'hs extra feriado', basFer: 'hs básica en feriado', noc: 'hs nocturnas', colecta: 'hs colecta',
+};
+const textoQ = q => Object.entries(ETIQ_Q).filter(([k]) => q[k]).map(([k, t]) => horas(q[k]) + ' ' + (k === 'pasiva' && q[k] === 1 ? 'día de pasiva' : t)).join(', ');
+
+/** Resumen del mes en texto, para pegar en un chat. No lleva nombre, legajo ni CUIL. */
+function textoConsulta(p, pregunta) {
+  const l = liquidar(ctx, p);
+  const r = estado.config.reglas, f = r.factores;
+  const per = (estado.periodos || {})[p] || {};
+  const x = v => String(v).replace('.', ',');
+  const L = [];
+  L.push('Uso la app Haberes para controlar mi sueldo de un hospital (Argentina). Te paso los datos de ' + nombreMes(p) + ', que se cobran en ' + nombreMes(sumarMeses(p, 1)) + '.');
+  L.push('Ayudame a entender de dónde sale cada valor y por qué no coincide con lo que calculé. Mostrame las cuentas paso a paso. No inventes reglas: si algo no se puede deducir con estos datos, decímelo y preguntame. Usá números en formato argentino.');
+  L.push('', 'MI PREGUNTA: ' + (pregunta || '¿De dónde salen los conceptos del recibo y por qué hay diferencia con lo que calculé?'));
+  if (l.sinEscala) { L.push('', '(No hay escala cargada para este mes.)'); return L.join('\n'); }
+  L.push('', 'REGLAS QUE USA LA APP');
+  L.push('- Valor hora = (básico + antigüedad + título) / ' + r.divisor + ' = ' + pesos(l.vh) + '.');
+  L.push('- Antigüedad: ' + x(round2(r.antiguedadPct * 100)) + '% del básico por año (' + l.anios + ' años).');
+  L.push('- Horas extra: lun-vie ×' + x(f.lv) + '; sábado antes de las ' + r.sabCorte + ' ×' + x(f.sabMan) + '; sábado desde las ' + r.sabCorte + ' ×' + x(f.sabTar)
+    + '; domingo ×' + x(f.dom) + '; feriado ×' + x(f.fer) + '; guardia básica en feriado ×' + x(f.basFer) + ' (solo las horas del día feriado); colecta ×' + x(f.colecta)
+    + '; nocturno (' + r.nocIni + ' a ' + r.nocFin + ' hs) +' + x(round2(r.nocturnoPct * 100)) + '%.');
+  L.push('- Guardia pasiva: ' + (l.regimenNuevo ? '' : 'módulo fijo + ') + 'módulo / 7 por día (módulo ' + pesos(Number((l.escala || {}).moduloPasiva) || 0) + ').');
+  if (r.diaCorte) L.push('- Las horas de un mes van del día ' + (Number(r.diaCorte) + 1) + ' del mes anterior al ' + r.diaCorte + ' de este mes.');
+  L.push('- Descuentos de ley: ' + x(round2(r.descuentosPct * 100)) + '% de lo remunerativo.');
+  const fer = estado.config.feriados.filter(fe => fe.fecha.slice(0, 7) === p || fe.fecha.slice(0, 7) === sumarMeses(p, -1)).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  if (fer.length) L.push('- Feriados: ' + fer.map(fe => fechaCorta(fe.fecha).slice(0, 5) + ' ' + fe.nombre).join('; ') + '.');
+
+  L.push('', 'TURNOS QUE CUENTAN PARA ESTE MES');
+  if (!l.eventos.length) L.push('(ninguno cargado)');
+  for (const { ev, q } of l.eventos.slice().sort((a, b) => a.ev.ini - b.ev.ini)) {
+    const t = textoQ(q);
+    L.push('- ' + textoEvento(ev) + ' · ' + ((CATEGORIAS[ev.cat] || {}).nombre || ev.cat) + (t ? ' → ' + t : ''));
+  }
+  const cq = per.cantidades || {};
+  if (Object.values(cq).some(v => Number(v))) L.push('- Cargado a mano: ' + textoQ(Object.fromEntries(Object.entries(cq).map(([k, v]) => [k, Number(v) || 0]))));
+
+  L.push('', 'CÁLCULO DE LA APP');
+  const nom = { basico: 'Sueldo básico', antiguedad: 'Antigüedad', titulo: 'Título', ajuste: 'Ajuste remunerativo', convenio: 'Convenio-5', pasiva: 'Guardia pasiva',
+    lv: 'Extras lun-vie', sabMan: 'Extras sáb mañana', sabTar: 'Extras sáb tarde', dom: 'Extras domingo', fer: 'Extras feriado', basFer: 'Básica en feriado', noc: 'Plus nocturno', colecta: 'Colecta' };
+  for (const [k, v] of Object.entries(l.h)) if (v) L.push('- ' + nom[k] + (ETIQ_Q[k] && l.cant[k] ? ' (' + horas(l.cant[k]) + ' ' + ETIQ_Q[k] + ')' : '') + ': ' + pesos(v));
+  L.push('- Total remunerativo: ' + pesos(l.rem), '- Descuentos: ' + pesos(l.desc));
+  if (l.sumaFija) L.push('- Suma fija no remunerativa: ' + pesos(l.sumaFija));
+  if (l.vales) L.push('- Vales: ' + pesos(l.vales));
+  if (l.ajusteNoRem) L.push('- Ajuste no remunerativo: ' + pesos(l.ajusteNoRem));
+  L.push('- NETO CALCULADO: ' + pesos(l.neto));
+
+  const prevP = sumarMeses(p, -1);
+  const conceptos = rec => rec.conceptos.map(c => '- ' + c.codigo + ' ' + c.nombre + (c.unidad ? ' (' + c.unidad + ')' : '') + ': ' + pesos(c.monto));
+  if (per.recibo) {
+    const pi = pistasDe(per.recibo, l);
+    L.push('', 'RECIBO DEL HOSPITAL (' + nombreMes(p) + (per.recibo.fechaPago ? ', pagado el ' + fechaCorta(per.recibo.fechaPago) : '') + ')');
+    L.push(...conceptos(per.recibo));
+    if (per.recibo.remunerativo !== null) L.push('- Remunerativo: ' + pesos(per.recibo.remunerativo));
+    if (per.recibo.noRemunerativo !== null) L.push('- No remunerativo: ' + pesos(per.recibo.noRemunerativo));
+    L.push('- NETO DEL RECIBO: ' + pesos(per.recibo.neto));
+    const lineas = per.recibo.conceptos.filter(c => (pi.porCodigo[c.codigo] || []).length || pi.nuevos.has(c.codigo))
+      .map(c => '- ' + c.nombre + ': ' + (pi.nuevos.has(c.codigo) ? 'NUEVO, no estaba en el recibo de ' + nombreMes(prevP, false) + '. ' : '') + (pi.porCodigo[c.codigo] || []).join(' '));
+    if (lineas.length || pi.generales.length) L.push('', 'PISTAS QUE DEDUJO LA APP (cuentas posibles, no confirmadas)', ...lineas, ...pi.generales.map(t => '- ' + t));
+  } else if (l.cobrado !== null) {
+    L.push('', 'NETO DEL RECIBO (cargado a mano): ' + pesos(Number(per.netoRecibo) || 0));
+  }
+  if (Number(per.fuera)) L.push('Pagos fuera del recibo: ' + pesos(Number(per.fuera)));
+  if (l.diferencia !== null) L.push('DIFERENCIA (cobrado − calculado): ' + pesos(l.diferencia));
+  const prev = ((estado.periodos || {})[prevP] || {}).recibo;
+  if (prev) L.push('', 'RECIBO DEL MES ANTERIOR (' + nombreMes(prevP) + ')', ...conceptos(prev), '- Neto: ' + pesos(prev.neto));
+  const deudas = (estado.deudas || []).filter(d => d.recibo === p);
+  if (deudas.length) L.push('', 'LO QUE YA ANOTÉ QUE ME DEBEN DE ESTE RECIBO', ...deudas.map(d => '- ' + d.concepto + ': ' + pesos(Number(d.monto) || 0) + ' (' + d.estado + ')'));
+  return L.join('\n');
+}
+
+async function copiarTexto(texto) {
+  try { await navigator.clipboard.writeText(texto); return true; } catch (err) { return false; }
+}
+
+function dialogoIa(p) {
+  const ia = iaElegida();
+  const sinLink = !ia.url;
+  abrirDialogo(`<div class="cab">Preguntarle a ${e(ia.nombre)}</div><div class="cuerpo">
+    <label class="campo"><span>¿Qué querés saber? (opcional)</span><textarea id="iaPregunta" rows="3" placeholder="Ej.: ¿De dónde sale el Adic. Temporal Variable? ¿Por qué me pagaron menos horas?"></textarea></label>
+    <p class="nota">Se copia un resumen de ${e(nombreMes(p))}: turnos, cálculo de la app, recibo y pistas. No lleva tu nombre, legajo ni CUIL. Después, en el chat, mantené apretado y tocá <b>Pegar</b>.</p>
+    ${sinLink ? '<div class="estado falta">Falta el link de tu chat: cargalo en Ajustes → Preguntarle a una IA.</div>' : ''}
+    <details><summary class="nota">Ver el resumen</summary><pre class="resumen" id="iaTexto"></pre></details>
+    <div class="botones"><button class="boton" id="iaCompartir">Compartir…</button>${sinLink ? '' : `<button class="boton primario" id="iaAbrir">Copiar y abrir ${e(ia.nombre)}</button>`}</div>
+    <div class="botones"><button class="boton" data-cerrar>Cancelar</button></div>
+  </div>`, dlg => {
+    const preg = dlg.querySelector('#iaPregunta');
+    const pre = dlg.querySelector('#iaTexto');
+    const texto = () => textoConsulta(p, preg.value.trim());
+    pre.textContent = texto();
+    preg.addEventListener('input', () => { pre.textContent = texto(); });
+    const abrir = dlg.querySelector('#iaAbrir');
+    if (abrir) abrir.addEventListener('click', async () => {
+      const ok = await copiarTexto(texto());
+      if (!ok) { dlg.querySelector('details').open = true; toast('No pude copiar: seleccioná el resumen y copialo a mano.'); return; }
+      window.open(ia.url, '_blank', 'noopener');
+      cerrarDialogo();
+      toast('Resumen copiado: pegalo en el chat.');
+    });
+    dlg.querySelector('#iaCompartir').addEventListener('click', async () => {
+      const t = texto();
+      if (navigator.share) {
+        try { await navigator.share({ text: t }); cerrarDialogo(); return; } catch (err) { if (err.name === 'AbortError') return; }
+      }
+      if (await copiarTexto(t)) { cerrarDialogo(); toast('Resumen copiado.'); }
+      else { dlg.querySelector('details').open = true; toast('Seleccioná el resumen y copialo a mano.'); }
+    });
+  });
+}
+
 // ---------- acciones ----------
 const ACCIONES = {
+  consultarIa() { dialogoIa(ui.periodo); },
   ir(d) {
     ui.tab = d.tab;
     if (d.periodo) ui.periodo = d.periodo;
@@ -695,14 +837,27 @@ const ACCIONES = {
   },
 };
 
-function tablaRecibo(rec) {
+/** Pistas del recibo comparando con el recibo del mes anterior y con el cálculo de la app. */
+function pistasDe(rec, l) {
+  const prevP = sumarMeses(rec.periodo, -1);
+  const previo = ((estado.periodos || {})[prevP] || {}).recibo || null;
+  return pistasRecibo(rec, previo, l && !l.sinEscala ? l : null, nombreMes(prevP, false));
+}
+
+function tablaRecibo(rec, pistas) {
+  const pc = pistas ? pistas.porCodigo : {};
   return `<table class="filas">
-    ${rec.conceptos.map(c => `<tr${c.monto < 0 ? ' class="neg"' : ''}><td>${e(c.nombre)}${c.unidad ? ` <span class="nota">(${e(c.unidad)})</span>` : ''}</td><td>${pesos(c.monto)}</td></tr>`).join('')}
+    ${rec.conceptos.map(c => {
+      const ps = pc[c.codigo] || [];
+      return `<tr class="${c.monto < 0 ? 'neg' : ''}${ps.length ? ' con-pista' : ''}"><td>${e(c.nombre)}${c.unidad ? ` <span class="nota">(${e(c.unidad)})</span>` : ''}${pistas && pistas.nuevos.has(c.codigo) ? ' <span class="chip nuevo">Nuevo</span>' : ''}</td><td>${pesos(c.monto)}</td></tr>`
+        + (ps.length ? `<tr class="pistas-fila"><td colspan="2">${ps.map(t => `<div class="nota pista">${e(t)}</div>`).join('')}</td></tr>` : '');
+    }).join('')}
     ${rec.remunerativo !== null ? `<tr class="gris"><td>Remunerativo</td><td>${pesos(rec.remunerativo)}</td></tr>` : ''}
     ${rec.noRemunerativo !== null ? `<tr class="gris"><td>No remunerativo</td><td>${pesos(rec.noRemunerativo)}</td></tr>` : ''}
     ${rec.descuentos !== null ? `<tr class="gris"><td>Descuentos</td><td>${pesos(-Math.abs(rec.descuentos))}</td></tr>` : ''}
     <tr class="fuerte grande"><td>Sueldo neto</td><td>${pesos(rec.neto)}</td></tr>
-  </table>`;
+  </table>
+  ${pistas && pistas.generales.length ? `<ul class="nota pistas">${pistas.generales.map(t => `<li>${e(t)}</li>`).join('')}</ul>` : ''}`;
 }
 
 /** Muestra lo leído del PDF y, si la persona confirma, lo guarda en el período. */
@@ -712,6 +867,7 @@ function dialogoRecibo(r, nombreArchivo) {
   const per = estado.periodos[p] || {};
   const anterior = soloAguinaldo ? per.aguinaldoCobrado : per.netoRecibo;
   let comparacion = '';
+  const pistas = pistasDe(r, liquidar(ctx, p));
   if (soloAguinaldo) {
     const ag = aguinaldo(ctx, p);
     if (ag) comparacion = `<tr><td>Aguinaldo calculado por la app</td><td>${pesos(ag.neto)}</td></tr><tr class="fuerte"><td>Diferencia</td><td>${pesos(r.neto - ag.neto)}</td></tr>`;
@@ -728,7 +884,7 @@ function dialogoRecibo(r, nombreArchivo) {
     ${r.fechaPago ? `<p class="nota">Pagado el ${e(fechaCorta(r.fechaPago))}${r.descripcion ? ' · ' + e(r.descripcion) : ''}.</p>` : ''}
     ${!r.cierra ? '<div class="estado falta">Los conceptos no suman el neto: revisá que el PDF sea el recibo completo.</div>' : ''}
     ${r.esAguinaldo && r.tieneBasico ? '<div class="estado falta">Este recibo trae el aguinaldo junto con el sueldo. Lo cargo todo como neto del sueldo: avisame si pasa, así lo separamos.</div>' : ''}
-    ${tablaRecibo(r)}
+    ${tablaRecibo(r, pistas)}
     ${comparacion ? `<h3>Comparación</h3><table class="filas">${comparacion}</table>` : ''}
     ${anterior !== undefined && anterior !== '' && anterior !== null && Number(anterior) !== r.neto ? `<p class="nota">Reemplaza el neto que tenías cargado: ${pesos(Number(anterior))}.</p>` : ''}
     <div class="botones"><button class="boton" data-cerrar>Cancelar</button><button class="boton primario" id="rOk">Guardar</button></div>

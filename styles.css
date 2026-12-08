@@ -151,3 +151,11 @@ dialog::backdrop { background: rgba(10, 16, 24, .5); }
 dialog .cab { padding: 16px 16px 4px; font-size: 18px; font-weight: 700; }
 dialog .cuerpo { padding: 4px 16px 16px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: #1F2A37; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 20; max-width: calc(100vw - 32px); }
+
+/* Pistas del recibo y consultas a una IA */
+.chip.nuevo { background: var(--mas-fondo); color: var(--mas); border-color: transparent; font-weight: 700; padding: 1px 7px; }
+.filas tr.con-pista td { border-bottom: 0; padding-bottom: 2px; }
+.filas tr.pistas-fila td { text-align: left; white-space: normal; padding: 0 0 8px; }
+.nota.pista { margin-top: 2px; line-height: 1.35; }
+ul.pistas { margin: 10px 0 0; padding-left: 18px; }
+pre.resumen { white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.4; max-height: 260px; overflow: auto; background: var(--fondo); border: 1px solid var(--linea); border-radius: 10px; padding: 10px; margin: 8px 0 0; }
