@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Haberes</title>
+<meta name="description" content="Calculá tu sueldo a partir de tus guardias y controlá el recibo.">
+<meta name="theme-color" content="#173B5F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Haberes">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="barra">
+  <h1 id="titulo">Haberes</h1>
+</header>
+<div id="aviso" class="aviso" hidden></div>
+<main id="vista" aria-live="polite"></main>
+<nav class="pestanas" aria-label="Secciones">
+  <button data-tab="inicio" aria-label="Cobro del mes"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span>Cobro</span></button>
+  <button data-tab="turnos" aria-label="Turnos"><svg viewBox="0 0 24 24"><path d="M7 2v2H4v18h16V4h-3V2h-2v2H9V2zm-1 8h12v10H6z"/></svg><span>Turnos</span></button>
+  <button data-tab="detalle" aria-label="Detalle del recibo"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zm8 1.5V8h4.5M8.5 12h7v1.6h-7zm0 3.5h7v1.6h-7z"/></svg><span>Recibo</span></button>
+  <button data-tab="deben" aria-label="Lo que me deben"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1 15.9V19h-2v-1.1c-1.6-.3-2.9-1.3-3-2.9h2c.1.8.9 1.4 2 1.4 1.3 0 1.9-.6 1.9-1.3 0-.6-.4-1.1-2.1-1.5-2-.5-3.4-1.2-3.4-3 0-1.4 1.1-2.4 2.6-2.7V7h2v1.1c1.5.4 2.4 1.5 2.5 2.8h-2c-.1-.8-.7-1.3-1.8-1.3s-1.7.5-1.7 1.2c0 .6.5 1 2.1 1.4 1.8.4 3.4 1.1 3.4 3.1 0 1.5-1.1 2.4-2.5 2.6"/></svg><span>Me deben</span></button>
+  <button data-tab="ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.4-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7" transform="translate(-1 0)"/></svg><span>Ajustes</span></button>
+</nav>
+<dialog id="dialogo"></dialog>
+<input type="file" id="archivo" hidden>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
