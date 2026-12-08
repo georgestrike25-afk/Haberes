@@ -10,7 +10,7 @@ import {
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
 let estado = cargar();
 let ctx = null;
 const vista = document.getElementById('vista');
