@@ -5,12 +5,13 @@ import {
 } from './util.js';
 import { CATEGORIAS, categoriaDe, preparar, liquidar, aguinaldo, cobroDelMes, periodoDe } from './calc.js';
 import { expandirIcs, textosDeArchivo } from './ics.js';
+import { leerReciboPdf } from './recibo.js';
 import {
   cargar, guardar, estadoInicial, respaldo, leerRespaldo, linkCompartir, leerCompartido, aplicarCompartido,
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 let estado = cargar();
 let ctx = null;
 const vista = document.getElementById('vista');
@@ -34,6 +35,7 @@ function toast(texto) {
 function abrirDialogo(html, alAbrir) {
   dialogo.innerHTML = html;
   if (typeof dialogo.showModal === 'function') dialogo.showModal(); else dialogo.setAttribute('open', '');
+  requestAnimationFrame(() => { dialogo.scrollTop = 0; });
   dialogo.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', cerrarDialogo));
   if (alAbrir) alAbrir(dialogo);
 }
@@ -202,6 +204,7 @@ function vInicio() {
 
   const est = estadoCobro(c);
   h += `<section class="tarjeta"><h2>Lo que cobraste</h2>
+    <button class="boton ancho" data-accion="leerRecibo">Leer el recibo (PDF)</button>
     ${campo('Neto del recibo de sueldo de ' + nombreMes(per, false), 'periodos.' + per + '.netoRecibo', 'monto', { placeholder: '0,00' })}
     ${campo('Pagos fuera del recibo (si hubo)', 'periodos.' + per + '.fuera', 'monto', { placeholder: '0,00' })}
     ${c.ag ? campo('Aguinaldo neto cobrado', 'periodos.' + p + '.aguinaldoCobrado', 'monto', { placeholder: '0,00' }) : ''}
@@ -309,10 +312,18 @@ function vDetalle() {
   </section>`;
 
   h += `<section class="tarjeta"><h2>Control contra el recibo</h2>
+    <button class="boton ancho" data-accion="leerRecibo">Leer el recibo (PDF)</button>
     ${campo('Neto del recibo', 'periodos.' + p + '.netoRecibo', 'monto', { placeholder: '0,00' })}
     ${campo('Pagos fuera del recibo', 'periodos.' + p + '.fuera', 'monto', { placeholder: '0,00' })}
     ${l.diferencia !== null ? `<div class="estado ${Math.abs(l.diferencia) <= (Number(r.margen) || 0) ? 'bien' : l.diferencia > 0 ? 'mas' : 'mal'}">Diferencia (cobrado − calculado): ${pesos(l.diferencia)}</div>` : ''}
   </section>`;
+  const rec = ((estado.periodos || {})[p] || {}).recibo;
+  if (rec) {
+    h += `<details class="seccion"><summary>Recibo del hospital (leído del PDF)</summary><div class="cuerpo">
+      ${tablaRecibo(rec)}
+      <p class="nota">Leído de «${e(rec.archivo || 'recibo.pdf')}»${rec.fechaPago ? ' · pagado el ' + e(fechaCorta(rec.fechaPago)) : ''}.</p>
+    </div></details>`;
+  }
 
   const ag = aguinaldo(ctx, p);
   if (ag) {
@@ -658,6 +669,24 @@ const ACCIONES = {
     if (!confirm('¿Borrar todos tus datos de este teléfono? No se puede deshacer.')) return;
     estado = estadoInicial(); guardarTodo(); render();
   },
+  leerRecibo() {
+    inputArchivo.accept = 'application/pdf,.pdf';
+    inputArchivo.multiple = false;
+    inputArchivo.onchange = async () => {
+      const a = inputArchivo.files[0];
+      inputArchivo.value = '';
+      if (!a) return;
+      toast('Leyendo el recibo…');
+      try {
+        dialogoRecibo(await leerReciboPdf(a), a.name);
+      } catch (err) {
+        abrirDialogo(`<div class="cab">No pude leer el recibo</div><div class="cuerpo"><p>${e(err.message || err)}</p>
+          <p class="nota">Podés cargar el neto a mano en «Lo que cobraste».</p>
+          <div class="botones"><button class="boton" data-cerrar>Cerrar</button></div></div>`);
+      }
+    };
+    inputArchivo.click();
+  },
   async instalar() {
     if (!promptInstalar) return;
     promptInstalar.prompt();
@@ -665,6 +694,58 @@ const ACCIONES = {
     promptInstalar = null; render();
   },
 };
+
+function tablaRecibo(rec) {
+  return `<table class="filas">
+    ${rec.conceptos.map(c => `<tr${c.monto < 0 ? ' class="neg"' : ''}><td>${e(c.nombre)}${c.unidad ? ` <span class="nota">(${e(c.unidad)})</span>` : ''}</td><td>${pesos(c.monto)}</td></tr>`).join('')}
+    ${rec.remunerativo !== null ? `<tr class="gris"><td>Remunerativo</td><td>${pesos(rec.remunerativo)}</td></tr>` : ''}
+    ${rec.noRemunerativo !== null ? `<tr class="gris"><td>No remunerativo</td><td>${pesos(rec.noRemunerativo)}</td></tr>` : ''}
+    ${rec.descuentos !== null ? `<tr class="gris"><td>Descuentos</td><td>${pesos(-Math.abs(rec.descuentos))}</td></tr>` : ''}
+    <tr class="fuerte grande"><td>Sueldo neto</td><td>${pesos(rec.neto)}</td></tr>
+  </table>`;
+}
+
+/** Muestra lo leído del PDF y, si la persona confirma, lo guarda en el período. */
+function dialogoRecibo(r, nombreArchivo) {
+  const p = r.periodo;
+  const soloAguinaldo = r.esAguinaldo && !r.tieneBasico;
+  const per = estado.periodos[p] || {};
+  const anterior = soloAguinaldo ? per.aguinaldoCobrado : per.netoRecibo;
+  let comparacion = '';
+  if (soloAguinaldo) {
+    const ag = aguinaldo(ctx, p);
+    if (ag) comparacion = `<tr><td>Aguinaldo calculado por la app</td><td>${pesos(ag.neto)}</td></tr><tr class="fuerte"><td>Diferencia</td><td>${pesos(r.neto - ag.neto)}</td></tr>`;
+  } else {
+    const l = liquidar(ctx, p);
+    if (!l.sinEscala) {
+      const fuera = Number(per.fuera) || 0;
+      comparacion = `<tr><td>Neto calculado por la app</td><td>${pesos(l.neto)}</td></tr>
+        ${fuera ? `<tr class="gris"><td>Pagos fuera del recibo (ya cargados)</td><td>${pesos(fuera)}</td></tr>` : ''}
+        <tr class="fuerte"><td>Diferencia (cobrado − calculado)</td><td>${pesos(round2(r.neto + fuera - l.neto))}</td></tr>`;
+    }
+  }
+  abrirDialogo(`<div class="cab">${soloAguinaldo ? 'Recibo de aguinaldo' : 'Recibo de sueldo'} de ${e(nombreMes(p))}</div><div class="cuerpo">
+    ${r.fechaPago ? `<p class="nota">Pagado el ${e(fechaCorta(r.fechaPago))}${r.descripcion ? ' · ' + e(r.descripcion) : ''}.</p>` : ''}
+    ${!r.cierra ? '<div class="estado falta">Los conceptos no suman el neto: revisá que el PDF sea el recibo completo.</div>' : ''}
+    ${r.esAguinaldo && r.tieneBasico ? '<div class="estado falta">Este recibo trae el aguinaldo junto con el sueldo. Lo cargo todo como neto del sueldo: avisame si pasa, así lo separamos.</div>' : ''}
+    ${tablaRecibo(r)}
+    ${comparacion ? `<h3>Comparación</h3><table class="filas">${comparacion}</table>` : ''}
+    ${anterior !== undefined && anterior !== '' && anterior !== null && Number(anterior) !== r.neto ? `<p class="nota">Reemplaza el neto que tenías cargado: ${pesos(Number(anterior))}.</p>` : ''}
+    <div class="botones"><button class="boton" data-cerrar>Cancelar</button><button class="boton primario" id="rOk">Guardar</button></div>
+  </div>`, dlg => {
+    dlg.querySelector('#rOk').addEventListener('click', () => {
+      const dest = estado.periodos[p] = estado.periodos[p] || {};
+      const guardado = { ...r, archivo: nombreArchivo };
+      if (soloAguinaldo) { dest.aguinaldoCobrado = r.neto; dest.reciboAguinaldo = guardado; }
+      else { dest.netoRecibo = r.neto; dest.recibo = guardado; }
+      guardarTodo();
+      cerrarDialogo();
+      ui.tab = 'detalle'; ui.periodo = p;
+      render(); window.scrollTo(0, 0);
+      toast('Recibo de ' + nombreMes(p) + ' guardado.');
+    });
+  });
+}
 
 function opcionesCat(sel) {
   return Object.entries(CATEGORIAS).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${e(v.nombre)}</option>`).join('');

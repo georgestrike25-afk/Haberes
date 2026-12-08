@@ -1,9 +1,9 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // Al publicar cambios, subir VERSION: los teléfonos ven el aviso "Hay una versión nueva".
-const VERSION = 'haberes-1.1.0';
+const VERSION = 'haberes-1.2.0';
 const ARCHIVOS = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
-  'js/app.js', 'js/calc.js', 'js/ics.js', 'js/store.js', 'js/util.js',
+  'js/app.js', 'js/calc.js', 'js/ics.js', 'js/store.js', 'js/util.js', 'js/recibo.js',
   'icons/icon-48.png', 'icons/icon-72.png', 'icons/icon-96.png', 'icons/icon-144.png', 'icons/icon-192.png',
   'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
@@ -27,6 +27,14 @@ self.addEventListener('message', ev => {
 self.addEventListener('fetch', ev => {
   const req = ev.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // El lector de PDF (pdf.js) se baja la primera vez que se usa y queda guardado para usarlo sin internet.
+  if (req.url.includes('/js/vendor/')) {
+    ev.respondWith(caches.open(VERSION).then(c => c.match(req).then(r => r || fetch(req).then(res => {
+      if (res.ok) c.put(req, res.clone());
+      return res;
+    }))));
+    return;
+  }
   ev.respondWith(
     caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req).catch(() => caches.match('index.html')))
   );
