@@ -30,6 +30,25 @@ function buscarSuma(conceptos, objetivo, tol) {
   return { conceptos: conceptos.filter((_, i) => mejor.m & (1 << i)), dudosa: empates > 0 };
 }
 
+/** Divisores de jornada habituales para pasar de sueldo mensual a valor hora. */
+const DIVISORES = [144, 150, 156, 160, 168, 173, 176, 180, 192, 200, 208, 220, 240];
+
+/** Busca una combinación de conceptos y un divisor habitual que den exactamente el valor hora. Solo si hay una única. */
+function origenValorHora(vh, conceptos) {
+  const n = conceptos.length;
+  if (!n || n > 14) return null;
+  const halladas = [];
+  for (let m = 1; m < (1 << n); m++) {
+    let s = 0;
+    for (let i = 0; i < n; i++) if (m & (1 << i)) s += conceptos[i].monto;
+    s = round2(s);
+    for (const d of DIVISORES) if (round2(s / d) === vh) halladas.push({ m, d, s });
+  }
+  if (halladas.length !== 1) return null;
+  const h = halladas[0];
+  return { conceptos: conceptos.filter((_, i) => h.m & (1 << i)), divisor: h.d, suma: h.s };
+}
+
 const sinGravado = s => s.replace(/\b(gravad[oa]|exent[oa])\b/ig, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
@@ -122,8 +141,10 @@ export function pistasRecibo(rec, previo, l, nombreMesPrevio) {
     const recargo = c.nombre.match(/(\d+)\s*%/);
     const factor = recargo ? 1 + Number(recargo[1]) / 100 : 1;
     const vh = round2(total / hs / factor);
+    const origen = origenValorHora(vh, conc.filter(o => o.monto > 0 && !grupo.includes(o) && !/hora|hs\b/i.test(o.nombre)));
     const cuenta = PCT.format(hs) + ' hs × ' + pesos(vh) + (factor !== 1 ? ' × ' + PCT.format(factor) : '')
-      + '. Valor hora que usó el hospital: ' + pesos(vh) + (l && l.vh ? ' (la app usa ' + pesos(l.vh) + ')' : '') + '.';
+      + '. Valor hora que usó el hospital: ' + pesos(vh) + (l && l.vh ? ' (la app usa ' + pesos(l.vh) + ')' : '') + '.'
+      + (origen ? ' Posible origen: (' + origen.conceptos.map(o => o.nombre).join(' + ') + ' = ' + pesos(origen.suma) + ') / ' + origen.divisor + ' = ' + pesos(vh) + '.' : '');
     grupo.forEach(o => {
       const otros = grupo.filter(x => x !== o);
       agregar(o, (otros.length ? 'Junto con «' + otros.map(x => x.nombre).join('», «') + '»: ' + pesos(total) + ' = ' : '') + cuenta);
