@@ -10,7 +10,7 @@ import {
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 let estado = cargar();
 let ctx = null;
 const vista = document.getElementById('vista');
@@ -879,9 +879,11 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     });
     setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
   }).catch(() => {});
+  // Solo se recarga cuando una versión nueva reemplaza a la anterior, no en la primera instalación.
+  const habiaVersion = !!navigator.serviceWorker.controller;
   let recargando = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (recargando) return;
+    if (recargando || !habiaVersion) return;
     recargando = true;
     location.reload();
   });
