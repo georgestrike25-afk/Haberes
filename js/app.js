@@ -10,7 +10,7 @@ import {
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 let estado = cargar();
 let ctx = null;
 const vista = document.getElementById('vista');
@@ -537,7 +537,10 @@ const ACCIONES = {
             ultimoIcs.push(ev);
           }
         }
-        aplicarIcs(desdeClave);
+        const nuevos = ultimoIcs.filter(ev => categoriaDe(ev.titulo, estado.config.alias)).length;
+        const actuales = estado.eventos.filter(x => x.origen === 'ics').length;
+        if (actuales && nuevos < actuales * 0.8) preguntarModo(desdeClave, nuevos, actuales);
+        else aplicarIcs(desdeClave, false, 'reemplazar');
       } catch (err) {
         abrirDialogo(`<div class="cab">No pude leer el archivo</div><div class="cuerpo"><p>${e(err.message || err)}</p><div class="botones"><button class="boton" data-cerrar>Cerrar</button></div></div>`);
       }
@@ -693,7 +696,21 @@ function reclasificar() {
   if (ultimoIcs) aplicarIcs(null, true);
 }
 
-function aplicarIcs(desdeClave, silencioso) {
+/** El archivo trae muchos menos turnos que los cargados (por ejemplo, un solo evento compartido): preguntar. */
+function preguntarModo(desdeClave, nuevos, actuales) {
+  abrirDialogo(`<div class="cab">¿Reemplazar o agregar?</div><div class="cuerpo">
+    <p>El archivo trae <b>${nuevos}</b> ${nuevos === 1 ? 'turno' : 'turnos'} y ya tenés <b>${actuales}</b> cargados del calendario.</p>
+    <p class="nota"><b>Agregar:</b> suma los del archivo y deja los que ya tenías (para un evento suelto).<br>
+    <b>Reemplazar:</b> borra los del calendario y deja solo los del archivo (para el calendario completo exportado de Google).</p>
+    <div class="botones"><button class="boton" id="mReemp">Reemplazar</button><button class="boton primario" id="mAgr">Agregar</button></div></div>`, dlg => {
+    dlg.querySelector('#mAgr').addEventListener('click', () => { cerrarDialogo(); aplicarIcs(desdeClave, false, 'agregar'); });
+    dlg.querySelector('#mReemp').addEventListener('click', () => { cerrarDialogo(); aplicarIcs(desdeClave, false, 'reemplazar'); });
+  });
+}
+
+let modoIcs = 'reemplazar';
+function aplicarIcs(desdeClave, silencioso, modo) {
+  if (modo) modoIcs = modo;
   const alias = estado.config.alias;
   const con = [], sin = {};
   for (const ev of ultimoIcs) {
@@ -701,7 +718,14 @@ function aplicarIcs(desdeClave, silencioso) {
     if (cat) con.push(eventoDeIcs(ev, cat));
     else if (ev.titulo) sin[ev.titulo] = (sin[ev.titulo] || 0) + 1;
   }
-  estado.eventos = estado.eventos.filter(x => x.origen !== 'ics').concat(con);
+  if (modoIcs === 'agregar') {
+    const igual = x => estado.eventos.some(y => y.id === x.id || (y.cat === x.cat && y.ini === x.ini && y.fin === x.fin));
+    const agregados = con.filter(x => !igual(x));
+    estado.eventos = estado.eventos.concat(agregados);
+    con.length = 0; con.push(...agregados);
+  } else {
+    estado.eventos = estado.eventos.filter(x => x.origen !== 'ics').concat(con);
+  }
   const ahora = new Date();
   estado.ui.ultimaImportacion = fechaCorta(claveDia(ahora.getTime())) + ' ' + hhmm(ahora.getTime());
   guardarTodo();
@@ -711,7 +735,7 @@ function aplicarIcs(desdeClave, silencioso) {
   for (const x of con) porCat[x.cat] = (porCat[x.cat] || 0) + 1;
   const sinLista = Object.entries(sin).sort((a, b) => b[1] - a[1]).slice(0, 12);
   abrirDialogo(`<div class="cab">Calendario importado</div><div class="cuerpo">
-    <p>Cargué <b>${con.length}</b> turnos desde el ${e(fechaCorta(desdeClave))}.</p>
+    <p>${modoIcs === 'agregar' ? 'Agregué' : 'Cargué'} <b>${con.length}</b> ${con.length === 1 ? 'turno' : 'turnos'}${modoIcs === 'agregar' ? '' : ' desde el ' + e(fechaCorta(desdeClave))}.</p>
     <div class="chips">${Object.entries(porCat).map(([k, n]) => `<span class="chip">${n} ${e(CATEGORIAS[k].nombre)}</span>`).join('')}</div>
     ${sinLista.length ? `<h3>Eventos sin etiqueta</h3><p class="nota">Si alguno es un turno, elegí qué es y lo cargo (se acuerda para la próxima).</p>
       ${sinLista.map(([t, n], i) => `<label class="campo"><span>«${e(t)}» (${n})</span><select data-sin="${i}"><option value="">No es un turno</option>${opcionesCat('')}</select></label>`).join('')}` : ''}

@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // Al publicar cambios, subir VERSION: los teléfonos ven el aviso "Hay una versión nueva".
-const VERSION = 'haberes-1.0.1';
+const VERSION = 'haberes-1.0.2';
 const ARCHIVOS = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/calc.js', 'js/ics.js', 'js/store.js', 'js/util.js',
