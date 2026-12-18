@@ -159,3 +159,16 @@ dialog .cuerpo { padding: 4px 16px 16px; }
 .nota.pista { margin-top: 2px; line-height: 1.35; }
 ul.pistas { margin: 10px 0 0; padding-left: 18px; }
 pre.resumen { white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.4; max-height: 260px; overflow: auto; background: var(--fondo); border: 1px solid var(--linea); border-radius: 10px; padding: 10px; margin: 8px 0 0; }
+
+/* Animación al abrir: la H aparece y la flecha naranja se dibuja hacia arriba (plana, mismos colores del ícono) */
+#intro { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: #043255; animation: intro-sale .3s ease-in 1.05s forwards; }
+#intro svg { width: min(40vw, 240px); height: auto; overflow: visible; }
+#intro .barra-h { fill: #FFFFFF; transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); animation: intro-barra .3s cubic-bezier(.2, .8, .3, 1) forwards; }
+#intro .b2 { animation-delay: .08s; }
+#intro .flecha { fill: none; stroke: #F7941D; stroke-width: 34; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+#intro .linea { animation: intro-trazo .42s ease-in-out .35s forwards; }
+#intro .punta { animation: intro-trazo .16s ease-out .74s forwards; }
+@keyframes intro-barra { to { transform: scaleY(1); } }
+@keyframes intro-trazo { to { stroke-dashoffset: 0; } }
+@keyframes intro-sale { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { #intro { display: none; } }

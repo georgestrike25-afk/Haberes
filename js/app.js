@@ -7,13 +7,15 @@ import { CATEGORIAS, categoriaDe, preparar, liquidar, aguinaldo, cobroDelMes, pe
 import { expandirIcs, textosDeArchivo } from './ics.js';
 import { leerReciboPdf } from './recibo.js';
 import { pistasRecibo } from './pistas.js';
+import { iniciarIntro, sonidoInicio } from './intro.js';
 import {
   cargar, guardar, estadoInicial, respaldo, leerRespaldo, linkCompartir, leerCompartido, aplicarCompartido,
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 let estado = cargar();
+iniciarIntro(((estado.config || {}).personal || {}).sonidoInicio !== false);
 let ctx = null;
 const vista = document.getElementById('vista');
 const dialogo = document.getElementById('dialogo');
@@ -525,6 +527,13 @@ function vAjustes() {
     <p><b>iPhone (Safari):</b> botón Compartir → <b>Agregar a inicio</b>.</p>
     <p>Las actualizaciones llegan solas: cuando haya una versión nueva vas a ver un aviso arriba.</p>
   </div></details>`;
+  if (c.personal.sonidoInicio === undefined) c.personal.sonidoInicio = true;
+  h += `<details class="seccion"><summary>Al abrir la app</summary><div class="cuerpo">
+    <p class="nota">Al abrir Haberes aparece el logo con la flecha que sube y suena un tono corto.</p>
+    ${campo('Sonido al abrir la app', 'config.personal.sonidoInicio', 'bool')}
+    <button class="boton chico" data-accion="probarSonido">Probar el sonido</button>
+    <p class="nota">Si no lo escuchás, revisá el volumen multimedia del teléfono. Abierta en Chrome como página (sin instalar), el navegador puede no dejarla sonar al abrir.</p>
+  </div></details>`;
   h += `<p class="nota" style="text-align:center">Haberes ${VERSION} · Tus datos no salen de este teléfono.</p>`;
   return h;
 }
@@ -658,6 +667,7 @@ function dialogoIa(p) {
 // ---------- acciones ----------
 const ACCIONES = {
   consultarIa() { dialogoIa(ui.periodo); },
+  probarSonido() { sonidoInicio(false); },
   ir(d) {
     ui.tab = d.tab;
     if (d.periodo) ui.periodo = d.periodo;
