@@ -55,7 +55,7 @@ export function periodoDe(ev, r) {
 }
 
 const PASO_MIN = 15;
-const vacio = () => ({ pasiva: 0, lv: 0, sabMan: 0, sabTar: 0, dom: 0, fer: 0, basFer: 0, noc: 0, colecta: 0 });
+const vacio = () => ({ pasiva: 0, lv: 0, sabMan: 0, sabTar: 0, dom: 0, fer: 0, basFer: 0, diasFer: 0, noc: 0, colecta: 0 });
 
 /** Separa las horas de un evento por tipo (igual que la función clasificar_ de la planilla). */
 export function clasificar(ev, r, feriados, extras) {
@@ -106,6 +106,8 @@ export function clasificar(ev, r, feriados, extras) {
     else q.lv += paso;
   }
   for (const k of ['noc', 'basFer', 'fer', 'dom', 'sabMan', 'sabTar', 'lv']) q[k] = round2(q[k]);
+  // Guardia básica que toca un feriado: el hospital paga 1 día = (básico + antigüedad + título) / 25, sin importar las horas.
+  if (ev.cat === 'BASICO' && q.basFer > 0) q.diasFer = 1;
   const partes = [];
   if (ev.cat !== 'BASICO') {
     if (q.lv) partes.push(q.lv + ' hs lun-vie');
@@ -113,7 +115,7 @@ export function clasificar(ev, r, feriados, extras) {
     if (q.sabTar) partes.push(q.sabTar + ' hs sáb desde las ' + r.sabCorte);
     if (q.dom) partes.push(q.dom + ' hs domingo');
     if (q.fer) partes.push(q.fer + ' hs feriado');
-  } else if (q.basFer) partes.push(q.basFer + ' hs en feriado');
+  } else if (q.basFer) partes.push(q.basFer + ' hs en feriado (se paga 1 día)');
   if (q.noc) partes.push(q.noc + ' nocturnas');
   q.detalle = round2(horasEv) + ' hs' + (minimo ? ' (mínimo ' + r.minLlamado + ' hs)' : '') +
     (partes.length ? ': ' + partes.join(', ') : '');
@@ -189,7 +191,7 @@ export function liquidar(ctx, p) {
     sabTar: round2(cant.sabTar * vh * f.sabTar),
     dom: round2(cant.dom * vh * f.dom),
     fer: round2(cant.fer * vh * f.fer),
-    basFer: round2(cant.basFer * vh * f.basFer),
+    basFer: round2(cant.diasFer * (bas + round2(bas * antp) + tit) / (Number(r.divisorFeriado) || 25)),
     noc: round2(cant.noc * vh * r.nocturnoPct),
     colecta: round2(cant.colecta * vh * f.colecta),
   };

@@ -18,6 +18,7 @@ export const FERIADOS_DEFECTO = [
 export function reglasDefecto() {
   return {
     divisor: 144,            // valor hora = (básico + antigüedad + título) / 144
+    divisorFeriado: 25,      // guardia básica en feriado: 1 día = (básico + antigüedad + título) / 25
     antiguedadPct: 0.02,     // 2% por año
     nocturnoPct: 0.15,       // horas nocturnas +15%
     nocIni: 21, nocFin: 6,

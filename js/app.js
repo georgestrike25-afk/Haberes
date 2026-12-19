@@ -13,7 +13,7 @@ import {
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 let estado = cargar();
 iniciarIntro(((estado.config || {}).personal || {}).sonidoInicio !== false);
 let ctx = null;
@@ -269,7 +269,7 @@ function vTurnos() {
   const c = l.cant;
   const chips = [
     [c.pasiva, 'días de pasiva'], [c.lv, 'hs extra lun-vie'], [c.sabMan, 'hs extra sáb mañana'], [c.sabTar, 'hs extra sáb tarde'],
-    [c.dom, 'hs extra domingo'], [c.fer, 'hs extra feriado'], [c.basFer, 'hs básica en feriado'], [c.noc, 'hs nocturnas'], [c.colecta, 'hs colecta'],
+    [c.dom, 'hs extra domingo'], [c.fer, 'hs extra feriado'], [c.diasFer, 'días de básica en feriado'], [c.noc, 'hs nocturnas'], [c.colecta, 'hs colecta'],
   ].filter(x => x[0]);
   if (chips.length) h += `<section class="tarjeta"><h2>Total del período</h2><div class="chips">${chips.map(x => `<span class="chip">${horas(x[0])} ${x[1]}</span>`).join('')}</div></section>`;
   const nIcs = estado.eventos.filter(x => x.origen === 'ics').length;
@@ -303,7 +303,7 @@ function vDetalle() {
     ${fila('Extras sábado desde las ' + r.sabCorte, l.h.sabTar, horas(c.sabTar) + vh + x(f.sabTar))}
     ${fila('Extras domingo', l.h.dom, horas(c.dom) + vh + x(f.dom))}
     ${fila('Extras en feriado', l.h.fer, horas(c.fer) + vh + x(f.fer))}
-    ${fila('Guardia básica en feriado', l.h.basFer, horas(c.basFer) + vh + x(f.basFer))}
+    ${fila('Guardia básica en feriado', l.h.basFer, horas(c.diasFer) + (c.diasFer === 1 ? ' día' : ' días') + ' × (básico + antigüedad + título) / ' + (Number(r.divisorFeriado) || 25))}
     ${fila('Plus nocturno', l.h.noc, horas(c.noc) + vh + x(round2(r.nocturnoPct * 100)) + '%')}
     ${fila('Colecta', l.h.colecta, horas(c.colecta) + vh + x(f.colecta))}
     <tr class="fuerte"><td>Total remunerativo</td><td>${pesos(l.rem)}</td></tr>
@@ -363,7 +363,7 @@ function vDetalle() {
       ${campo('Hs extra sáb desde las ' + r.sabCorte, ruta + '.cantidades.sabTar', 'num')}
       ${campo('Hs extra domingo', ruta + '.cantidades.dom', 'num')}
       ${campo('Hs extra feriado', ruta + '.cantidades.fer', 'num')}
-      ${campo('Hs básica en feriado', ruta + '.cantidades.basFer', 'num')}
+      ${campo('Días de básica en feriado', ruta + '.cantidades.diasFer', 'num')}
       ${campo('Hs nocturnas', ruta + '.cantidades.noc', 'num')}
       ${campo('Hs colecta', ruta + '.cantidades.colecta', 'num')}
     </div>
@@ -395,7 +395,7 @@ function vDeben() {
   let h = `<section class="tarjeta"><h2>Resumen (montos brutos)</h2><table class="filas">
     ${ESTADOS_DEUDA.map(s => `<tr><td><span class="etq ${s.replace(' ', '-')}">${s}</span></td><td>${pesos(tot[s])}</td></tr>`).join('')}
   </table><p class="nota">«Anotado»: te corresponde pero por ahora no lo reclamás. Solo «A reclamar» va en el mensaje.</p></section>`;
-  h += `<div class="botones"><button class="boton primario" data-accion="nuevaDeuda">+ Agregar lo que te deben</button></div>`;
+  h += `<div class="botones"><button class="boton primario" data-accion="nuevaDeuda">+ Agregar lo que te deben</button>${ds.length ? '<button class="boton peligro" data-accion="borrarDeudas">Borrar toda la lista</button>' : ''}</div>`;
   h += '<section class="tarjeta">';
   if (!ds.length) h += '<p class="vacio">Nada anotado. Cuando el recibo no coincide con lo que hiciste, anotalo acá.</p>';
   for (const d of ds) {
@@ -465,7 +465,7 @@ function vAjustes() {
       ${campo('Extra sábado después del corte', r + '.factores.sabTar', 'num')}
       ${campo('Extra domingo', r + '.factores.dom', 'num')}
       ${campo('Extra en feriado', r + '.factores.fer', 'num')}
-      ${campo('Guardia básica en feriado', r + '.factores.basFer', 'num')}
+      ${campo('Guardia básica en feriado: 1 día = sueldo fijo ÷', r + '.divisorFeriado', 'num', { placeholder: '25' })}
       ${campo('Colecta', r + '.factores.colecta', 'num')}
       ${campo('Hora de corte del sábado', r + '.sabCorte', 'num')}
     </div>
@@ -555,7 +555,7 @@ function nombreIa() { return iaElegida().nombre; }
 
 const ETIQ_Q = {
   pasiva: 'días de pasiva', lv: 'hs extra lun-vie', sabMan: 'hs extra sáb mañana', sabTar: 'hs extra sáb tarde', dom: 'hs extra domingo',
-  fer: 'hs extra feriado', basFer: 'hs básica en feriado', noc: 'hs nocturnas', colecta: 'hs colecta',
+  fer: 'hs extra feriado', diasFer: 'días de básica en feriado', noc: 'hs nocturnas', colecta: 'hs colecta',
 };
 const textoQ = q => Object.entries(ETIQ_Q).filter(([k]) => q[k]).map(([k, t]) => horas(q[k]) + ' ' + (k === 'pasiva' && q[k] === 1 ? 'día de pasiva' : t)).join(', ');
 
@@ -574,8 +574,9 @@ function textoConsulta(p, pregunta) {
   L.push('- Valor hora = (básico + antigüedad + título) / ' + r.divisor + ' = ' + pesos(l.vh) + '.');
   L.push('- Antigüedad: ' + x(round2(r.antiguedadPct * 100)) + '% del básico por año (' + l.anios + ' años).');
   L.push('- Horas extra: lun-vie ×' + x(f.lv) + '; sábado antes de las ' + r.sabCorte + ' ×' + x(f.sabMan) + '; sábado desde las ' + r.sabCorte + ' ×' + x(f.sabTar)
-    + '; domingo ×' + x(f.dom) + '; feriado ×' + x(f.fer) + '; guardia básica en feriado ×' + x(f.basFer) + ' (solo las horas del día feriado); colecta ×' + x(f.colecta)
+    + '; domingo ×' + x(f.dom) + '; feriado ×' + x(f.fer) + '; colecta ×' + x(f.colecta)
     + '; nocturno (' + r.nocIni + ' a ' + r.nocFin + ' hs) +' + x(round2(r.nocturnoPct * 100)) + '%.');
+  L.push('- Guardia básica (no extra) que cae en feriado: se paga 1 día = (básico + antigüedad + título) / ' + (Number(r.divisorFeriado) || 25) + ', sin importar las horas.');
   L.push('- Guardia pasiva: ' + (l.regimenNuevo ? '' : 'módulo fijo + ') + 'módulo / 7 por día (módulo ' + pesos(Number((l.escala || {}).moduloPasiva) || 0) + ').');
   if (r.diaCorte) L.push('- Las horas de un mes van del día ' + (Number(r.diaCorte) + 1) + ' del mes anterior al ' + r.diaCorte + ' de este mes.');
   L.push('- Descuentos de ley: ' + x(round2(r.descuentosPct * 100)) + '% de lo remunerativo.');
@@ -668,6 +669,10 @@ function dialogoIa(p) {
 const ACCIONES = {
   consultarIa() { dialogoIa(ui.periodo); },
   probarSonido() { sonidoInicio(false); },
+  borrarDeudas() {
+    if (!confirm('¿Borrar todo lo anotado en «Me deben»? No se puede deshacer.')) return;
+    estado.deudas = []; guardarTodo(); render(); toast('Lista borrada.');
+  },
   ir(d) {
     ui.tab = d.tab;
     if (d.periodo) ui.periodo = d.periodo;
