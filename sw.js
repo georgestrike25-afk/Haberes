@@ -1,11 +1,11 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // Al publicar cambios, subir VERSION: los teléfonos ven el aviso "Hay una versión nueva".
-const VERSION = 'haberes-1.5.0';
+const VERSION = 'haberes-1.5.1';
 const ARCHIVOS = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/calc.js', 'js/ics.js', 'js/store.js', 'js/util.js', 'js/recibo.js', 'js/pistas.js', 'js/intro.js',
-  'icons/icon-48.png', 'icons/icon-72.png', 'icons/icon-96.png', 'icons/icon-144.png', 'icons/icon-192.png',
-  'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
+  'icons/v2/icon-48.png', 'icons/v2/icon-72.png', 'icons/v2/icon-96.png', 'icons/v2/icon-144.png', 'icons/v2/icon-192.png',
+  'icons/v2/icon-512.png', 'icons/v2/icon-maskable-512.png', 'icons/v2/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', ev => {

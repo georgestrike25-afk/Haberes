@@ -13,7 +13,7 @@ import {
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 let estado = cargar();
 iniciarIntro(((estado.config || {}).personal || {}).sonidoInicio !== false);
 let ctx = null;
