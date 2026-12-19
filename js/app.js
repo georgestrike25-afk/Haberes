@@ -13,7 +13,7 @@ import {
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 let estado = cargar();
 iniciarIntro(((estado.config || {}).personal || {}).sonidoInicio !== false);
 let ctx = null;
@@ -215,12 +215,24 @@ function vInicio() {
     ${est.dif ? `<div class="botones"><button class="boton" data-accion="deudaDesdeDif" data-periodo="${per}" data-monto="${-est.dif}">Anotar en «Lo que me deben»</button></div>` : ''}
   </section>`;
 
+  // Estimado de lo que entra el mes que viene (sueldo de este período + aguinaldo si toca)
   const l = liquidar(ctx, p);
-  if (!l.sinEscala) {
+  const prox = sumarMeses(p, 1);
+  const cp = cobroDelMes(ctx, prox);
+  if (!l.sinEscala && cp.total !== null) {
     const n = l.eventos.filter(x => ['BASICO', 'EXTRA', 'ACTIVACION'].includes(x.ev.cat)).length;
-    h += `<section class="tarjeta"><h2>Lo que hacés en ${e(nombreMes(p, false))}</h2>
-      <p>Se cobra en ${e(nombreMes(sumarMeses(p, 1)))}. Llevás ${n} ${n === 1 ? 'guardia cargada' : 'guardias cargadas'}.</p>
-      <table class="filas"><tr class="fuerte"><td>Neto estimado</td><td>${pesos(l.neto)}</td></tr></table>
+    const corte = Number(estado.config.reglas.diaCorte) || 0;
+    const finHoras = corte ? p + '-' + String(corte).padStart(2, '0') : p + '-' + String(new Date(Date.UTC(...partesYm(p), 0)).getUTCDate()).padStart(2, '0');
+    const cerrado = claveDia(Date.now()) > finHoras;
+    h += `<section class="tarjeta"><h2>El mes que viene: ${e(nombreMes(prox, false))}</h2>
+      <p class="nota">Estimado${cp.fechaPago ? ', sueldo hasta el ' + e(diaLargo(cp.fechaPago)) : ''}.</p>
+      <table class="filas">
+        <tr><td>Sueldo de ${e(nombreMes(p, false))} <span class="nota">(neto, ${n} ${n === 1 ? 'guardia' : 'guardias'})</span></td><td>${pesos(cp.sueldo)}</td></tr>
+        ${cp.ag ? `<tr><td>Aguinaldo <span class="nota">(vence el ${fechaCorta(cp.ag.vence).slice(0, 5)})</span></td><td>${pesos(cp.ag.neto)}</td></tr>` : ''}
+        <tr class="fuerte"><td>Total estimado</td><td>${pesos(cp.total)}</td></tr>
+      </table>
+      <p class="nota">${cerrado ? 'Las horas de este sueldo ya cerraron el ' + e(fechaCorta(finHoras).slice(0, 5)) + '.' : 'Cuentan las horas hasta el ' + e(fechaCorta(finHoras).slice(0, 5)) + ': si hacés más guardias, sube.'} Lo de después se cobra un mes más tarde.</p>
+      <div class="botones"><button class="boton chico" data-accion="ir" data-tab="detalle" data-periodo="${p}">Ver el detalle</button></div>
     </section>`;
   }
   return h;
