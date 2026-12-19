@@ -13,7 +13,7 @@ import {
   ESTADOS_DEUDA, reglasDefecto
 } from './store.js';
 
-const VERSION = '1.5.1';
+const VERSION = '1.6.0';
 let estado = cargar();
 iniciarIntro(((estado.config || {}).personal || {}).sonidoInicio !== false);
 let ctx = null;
@@ -339,7 +339,7 @@ function vDetalle() {
   const ag = aguinaldo(ctx, p);
   if (ag) {
     h += `<section class="tarjeta"><h2>Aguinaldo (se cobra en ${e(nombreMes(p, false))}, vence el ${fechaCorta(ag.vence).slice(0, 5)})</h2><table class="filas">
-      <tr><td>Mejor sueldo del semestre${ag.mejorP ? ` <span class="nota">(${e(nombreMes(ag.mejorP, false))})</span>` : ''}</td><td>${pesos(ag.mejor)}</td></tr>
+      <tr><td>Sueldo más alto ya cobrado${ag.mejorP ? ` <span class="nota">(${e(nombreMes(ag.mejorP, false))}, ${ag.fuente === 'recibo' ? 'del recibo' : 'calculado por la app'})</span>` : ''}</td><td>${pesos(ag.mejor)}</td></tr>
       <tr class="gris"><td>Días trabajados en el semestre</td><td>${ag.dias} de ${ag.diasSem}</td></tr>
       <tr><td>Aguinaldo bruto</td><td>${pesos(ag.bruto)}</td></tr>
       <tr class="neg"><td>Descuentos</td><td>${pesos(ag.desc)}</td></tr>
@@ -474,7 +474,7 @@ function vAjustes() {
     ${campo('El corte rige desde (vacío = siempre)', r + '.corteDesde', 'fecha')}
     ${campo('Pasivas sin módulo fijo desde (vacío = siempre)', r + '.regimenNuevoPasivas', 'fecha')}
     <div class="dos">${campo('Mínimo de horas por activación', r + '.minLlamado', 'num')}${campo('Margen para «te pagaron bien» ($)', r + '.margen', 'monto')}</div>
-    ${campo('Base del aguinaldo', r + '.aguinaldoBase', 'select', { opciones: [['A', 'Solo lo fijo (básico, antigüedad, título)'], ['B', 'Todo lo remunerativo del mes']] })}
+    ${campo('Base del aguinaldo', r + '.aguinaldoBase', 'select', { opciones: [['B', 'Mes más alto ya cobrado, todo lo remunerativo (como el hospital)'], ['A', 'Solo lo fijo (básico, antigüedad, título)']] })}
     <button class="boton chico" data-accion="reglasDefecto">Volver a las reglas de fábrica</button>
   </div></details>`;
 
@@ -580,6 +580,7 @@ function textoConsulta(p, pregunta) {
   L.push('- Guardia pasiva: ' + (l.regimenNuevo ? '' : 'módulo fijo + ') + 'módulo / 7 por día (módulo ' + pesos(Number((l.escala || {}).moduloPasiva) || 0) + ').');
   if (r.diaCorte) L.push('- Las horas de un mes van del día ' + (Number(r.diaCorte) + 1) + ' del mes anterior al ' + r.diaCorte + ' de este mes.');
   L.push('- Descuentos de ley: ' + x(round2(r.descuentosPct * 100)) + '% de lo remunerativo.');
+  L.push('- Aguinaldo: ' + (r.aguinaldoBase === 'B' ? 'mitad del mes más alto ya cobrado del semestre (todo lo remunerativo; del recibo si está cargado)' : 'mitad del mejor sueldo fijo del semestre') + ', proporcional a los días trabajados, menos ' + x(round2(r.descuentosPct * 100)) + '%.');
   const fer = estado.config.feriados.filter(fe => fe.fecha.slice(0, 7) === p || fe.fecha.slice(0, 7) === sumarMeses(p, -1)).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
   if (fer.length) L.push('- Feriados: ' + fer.map(fe => fechaCorta(fe.fecha).slice(0, 5) + ' ' + fe.nombre).join('; ') + '.');
 

@@ -215,6 +215,14 @@ export function liquidar(ctx, p) {
   return res;
 }
 
+/** Remunerativo del recibo sobre el que se hacen los aportes (jubilación / 11%); si no está, el total remunerativo. */
+export function baseDelRecibo(rec) {
+  if (!rec) return null;
+  const jub = (rec.conceptos || []).find(c => /JUBILACI/i.test(c.nombre) && c.monto < 0);
+  if (jub) return round2(-jub.monto / 0.11);
+  return rec.remunerativo ?? null;
+}
+
 /** Aguinaldo que se paga en el mes p (junio o diciembre); null en los otros meses. */
 export function aguinaldo(ctx, p) {
   const [y, m] = partesYm(p);
@@ -223,10 +231,15 @@ export function aguinaldo(ctx, p) {
   const ini = ym(y, m === 6 ? 1 : 7);
   const ingreso = cfg.personal.ingreso || '';
   const desdeP = ingreso && ingreso.slice(0, 7) > ini ? ingreso.slice(0, 7) : ini;
-  let mejor = 0, mejorP = null;
-  for (let q = desdeP; q <= p; q = sumarMeses(q, 1)) {
+  // Solo cuentan los meses ya cobrados: el sueldo del mes del aguinaldo se cobra después.
+  // Si el recibo de ese mes está cargado, se usa lo que dice el recibo.
+  let mejor = 0, mejorP = null, fuente = '';
+  for (let q = desdeP; q < p; q = sumarMeses(q, 1)) {
     const l = liquidar(ctx, q);
-    if (!l.sinEscala && l.baseAguinaldo > mejor) { mejor = l.baseAguinaldo; mejorP = q; }
+    if (l.sinEscala) continue;
+    const delRecibo = r.aguinaldoBase === 'B' ? baseDelRecibo(((ctx.estado.periodos || {})[q] || {}).recibo) : null;
+    const b = delRecibo ?? l.baseAguinaldo;
+    if (b > mejor) { mejor = b; mejorP = q; fuente = delRecibo !== null ? 'recibo' : 'app'; }
   }
   const finMs = msDeClave(p + '-' + String(ultimoDia(p)).padStart(2, '0'));
   const iniMs = msDeClave(ini + '-01');
@@ -239,7 +252,7 @@ export function aguinaldo(ctx, p) {
   const cobrado = (aj.aguinaldoCobrado ?? '') === '' ? null : Number(aj.aguinaldoCobrado);
   const neto = round2(bruto + desc);
   return {
-    mejor, mejorP, dias, diasSem, bruto, desc, neto, cobrado,
+    mejor, mejorP, fuente, dias, diasSem, bruto, desc, neto, cobrado,
     diferencia: cobrado === null ? null : round2(cobrado - neto),
     vence: p + (m === 6 ? '-30' : '-18'),
   };

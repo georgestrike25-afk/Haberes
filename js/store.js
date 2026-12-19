@@ -29,7 +29,8 @@ export function reglasDefecto() {
     minLlamado: 0,           // horas mínimas por activación (0 = horas reales)
     descuentosPct: 0.18,     // jubilación 11% + PAMI 3% + obra social 3% + aporte solidario 1%
     factores: { lv: 1.5, sabMan: 1.5, sabTar: 2, dom: 2, fer: 2, basFer: 2, colecta: 1.5 },
-    aguinaldoBase: 'A',
+    aguinaldoBase: 'B',      // B = mes más alto ya cobrado, todo lo remunerativo (como liquida el hospital)
+    aguinaldoV: 2,
     diaHabilPago: 4,
     margen: 2000,
   };
@@ -62,6 +63,8 @@ function completar(e) {
   s.config.personal = { ...base.config.personal, ...((e.config || {}).personal || {}) };
   s.config.reglas = { ...base.config.reglas, ...((e.config || {}).reglas || {}) };
   s.config.reglas.factores = { ...base.config.reglas.factores, ...(((e.config || {}).reglas || {}).factores || {}) };
+  // 1.6.0: el aguinaldo pasa a calcularse con el mes más alto ya cobrado, todo lo remunerativo
+  if ((Number(((e.config || {}).reglas || {}).aguinaldoV) || 1) < 2) { s.config.reglas.aguinaldoBase = 'B'; s.config.reglas.aguinaldoV = 2; }
   for (const k of ['eventos', 'deudas']) if (!Array.isArray(s[k])) s[k] = [];
   if (!s.periodos || typeof s.periodos !== 'object') s.periodos = {};
   if (!s.ui) s.ui = {};
@@ -125,6 +128,7 @@ export function aplicarCompartido(estado, d) {
   const c = estado.config;
   if (Array.isArray(d.escala)) c.escala = d.escala;
   if (d.reglas) c.reglas = { ...reglasDefecto(), ...d.reglas, factores: { ...reglasDefecto().factores, ...(d.reglas.factores || {}) } };
+  if (d.reglas && (Number(d.reglas.aguinaldoV) || 1) < 2) { c.reglas.aguinaldoBase = 'B'; c.reglas.aguinaldoV = 2; }
   if (Array.isArray(d.feriados)) c.feriados = d.feriados;
   if (Array.isArray(d.alias)) c.alias = d.alias;
 }
